@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "BalasPilot",
+  "version": "0.1.0",
+  "description": "AI membuat draft balasan WhatsApp Web. Kamu yang mengedit dan mengirim.",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "storage", "tabs"],
+  "host_permissions": ["https://web.whatsapp.com/*", "https://*/*", "http://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Buka BalasPilot"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
