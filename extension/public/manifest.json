@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "BalasPilot",
   "version": "0.1.0",
-  "description": "AI membuat draft balasan WhatsApp Web. Kamu yang mengedit dan mengirim.",
+  "description": "AI membuat draft balasan WhatsApp Web, komentar Threads, dan komentar LinkedIn. Kamu yang mengedit dan mengirim.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "storage", "tabs"],
   "host_permissions": ["https://web.whatsapp.com/*", "https://*/*", "http://*/*"],
@@ -19,7 +19,22 @@
   "content_scripts": [
     {
       "matches": ["https://web.whatsapp.com/*"],
-      "js": ["content.js"],
+      "js": ["whatsapp.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.threads.net/*",
+        "https://threads.net/*",
+        "https://www.threads.com/*",
+        "https://threads.com/*"
+      ],
+      "js": ["threads.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.linkedin.com/*"],
+      "js": ["linkedin.js"],
       "run_at": "document_idle"
     }
   ]

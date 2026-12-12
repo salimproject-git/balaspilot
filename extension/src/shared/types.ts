@@ -2,16 +2,31 @@ export type Tone = 'friendly' | 'professional' | 'concise'
 
 export type Role = 'customer' | 'admin'
 
+export type Platform = 'whatsapp' | 'threads' | 'linkedin'
+
+/** reply_dm = balas chat WhatsApp; comment = komentar/reply di postingan sosial. */
+export type Mode = 'reply_dm' | 'comment'
+
 export interface ChatMessage {
   role: Role
   message: string
 }
 
+/** Postingan sumber untuk Threads/LinkedIn (tanpa data pribadi tambahan). */
+export interface PostInfo {
+  author?: string
+  text: string
+}
+
 /** Payload yang dikirim side panel ke webhook n8n. */
 export interface GenerateRequest {
+  platform: Platform
+  mode: Mode
   conversation_id: string
   tone: Tone
   context: ChatMessage[]
+  /** Hanya untuk platform sosial. */
+  post?: PostInfo
 }
 
 export interface Suggestion {
@@ -55,7 +70,33 @@ export interface SendTextRequest {
   text: string
 }
 
-export type ContentRequest = GetMessagesRequest | InsertTextRequest | SendTextRequest
+/** Baca teks postingan aktif (Threads/LinkedIn). */
+export interface GetPostContextRequest {
+  type: 'BP_GET_POST_CONTEXT'
+  count: number
+  /** Post yang dipilih lewat tombol Generate yang disuntik ke halaman. */
+  targetId?: string
+}
+
+export type ContentRequest =
+  | GetMessagesRequest
+  | InsertTextRequest
+  | SendTextRequest
+  | GetPostContextRequest
+
+/** Dikirim content script LinkedIn saat tombol Generate di komentar diklik. */
+export interface TargetSelectedMessage {
+  type: 'BP_TARGET_SELECTED'
+  platform: Platform
+  targetId: string
+}
+
+export interface GetPostContextResult {
+  post: PostInfo
+  meta: {
+    strategy: string
+  }
+}
 
 export type ContentResponse<T> = { ok: true; data: T } | { ok: false; error: string }
 

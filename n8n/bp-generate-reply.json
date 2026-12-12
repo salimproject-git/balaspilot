@@ -1,286 +1,280 @@
 {
-    "name":  "BP - Generate Reply",
-    "nodes":  [
-                  {
-                      "id":  "bf6d9d40-1f31-44fd-b5a9-4bbac7f2784d",
-                      "name":  "Webhook BP",
-                      "type":  "n8n-nodes-base.webhook",
-                      "typeVersion":  2.2,
-                      "position":  [
-                                       0,
-                                       208
-                                   ],
-                      "parameters":  {
-                                         "httpMethod":  "POST",
-                                         "path":  "bp-generate-reply",
-                                         "responseMode":  "responseNode",
-                                         "options":  {
-
-                                                     }
-                                     },
-                      "webhookId":  "82fface6-5185-4b4d-96ad-95dda8a196ad"
-                  },
-                  {
-                      "id":  "822e600b-a88b-4501-b2ce-fe7447fba61f",
-                      "name":  "Config Token",
-                      "type":  "n8n-nodes-base.set",
-                      "typeVersion":  3.4,
-                      "position":  [
-                                       224,
-                                       208
-                                   ],
-                      "parameters":  {
-                                         "mode":  "manual",
-                                         "includeOtherFields":  true,
-                                         "assignments":  {
-                                                             "assignments":  [
-                                                                                 {
-                                                                                     "id":  "bp-expected-token",
-                                                                                     "name":  "expectedToken",
-                                                                                     "value":  "GANTI_TOKEN_BALASPILOT",
-                                                                                     "type":  "string"
-                                                                                 }
-                                                                             ]
-                                                         }
-                                     }
-                  },
-                  {
-                      "id":  "d3bf7d7a-4063-4397-91ff-862544084e1c",
-                      "name":  "Token Valid?",
-                      "type":  "n8n-nodes-base.if",
-                      "typeVersion":  2.2,
-                      "position":  [
-                                       448,
-                                       208
-                                   ],
-                      "parameters":  {
-                                         "conditions":  {
-                                                            "options":  {
-                                                                            "caseSensitive":  true,
-                                                                            "leftValue":  "",
-                                                                            "typeValidation":  "strict"
-                                                                        },
-                                                            "conditions":  [
-                                                                               {
-                                                                                   "leftValue":  "={{ $json.headers[\u0027x-bp-token\u0027] }}",
-                                                                                   "operator":  {
-                                                                                                    "type":  "string",
-                                                                                                    "operation":  "equals"
-                                                                                                },
-                                                                                   "rightValue":  "={{ $json.expectedToken }}"
-                                                                               }
-                                                                           ],
-                                                            "combinator":  "and"
-                                                        },
-                                         "options":  {
-
-                                                     }
-                                     }
-                  },
-                  {
-                      "id":  "c3292022-a27b-4140-8e72-015cf38d8367",
-                      "name":  "Siapkan Prompt",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       672,
-                                       112
-                                   ],
-                      "parameters":  {
-                                         "jsCode":  "const input = $input.first().json;\nconst body = input.body || {};\nconst tone = body.tone || \u0027friendly\u0027;\nconst context = Array.isArray(body.context) ? body.context : [];\nconst NL = String.fromCharCode(10);\nconst GAP = NL + NL;\nconst knowledge = [\n  \u0027Toko Sinar Jaya (contoh fiktif).\u0027,\n  \u0027Produk: kopi bubuk, biji kopi, dan alat seduh sederhana.\u0027,\n  \u0027Jam operasional admin: Senin-Sabtu 09.00-17.00 WIB. Minggu dan libur nasional tutup.\u0027,\n  \u0027Harga: Arabika Gayo 250g Rp55.000; Robusta Lampung 250g Rp45.000; Arabika Gayo 1kg Rp190.000; Robusta Lampung 1kg Rp160.000; Dripper V60 Rp75.000. Harga belum termasuk ongkir.\u0027,\n  \u0027Pengiriman: JNE, J\u0026T, SiCepat reguler. Ongkir dihitung otomatis. Estimasi 1-3 hari kerja. Pesanan dibayar sebelum 15.00 WIB hari kerja dikirim hari yang sama bila stok tersedia. Belum melayani luar negeri. COD maksimal Rp200.000 untuk wilayah tertentu, dikonfirmasi admin.\u0027,\n  \u0027Pembayaran: transfer BCA/Mandiri, QRIS, atau COD. Pesanan diproses setelah pembayaran terverifikasi.\u0027,\n  \u0027Diskon: tidak ada diskon tetap. Promo hanya berlaku bila diumumkan resmi admin. Jangan menjanjikan diskon/bonus/harga khusus.\u0027,\n  \u0027Komplain: wajib foto/video unboxing maksimal 2x24 jam setelah paket diterima. Produk rusak karena pengiriman diganti baru atau dana dikembalikan sesuai pengecekan admin. Produk sudah dibuka tidak bisa ditukar karena tidak suka rasa. Salah kirim dari toko: toko menanggung ongkir pengganti.\u0027,\n  \u0027FAQ: stok mengikuti ketersediaan saat dikonfirmasi admin. Reseller minimal 10kg per varian, harga dikonfirmasi admin. Bisa custom giling halus/kasar tanpa biaya tambahan. Alamat pengiriman berbeda bisa selama diberikan sebelum paket diserahkan ke ekspedisi.\u0027,\n].join(NL);\nconst history = context.map(function (m) {\n  const who = m \u0026\u0026 m.role === \u0027admin\u0027 ? \u0027ADMIN\u0027 : \u0027CUSTOMER\u0027;\n  const text = m \u0026\u0026 typeof m.message === \u0027string\u0027 ? m.message : \u0027\u0027;\n  return who + \u0027: \u0027 + text;\n}).join(NL);\nconst rules = [\n  \u0027Kamu adalah asisten yang membuat DRAFT balasan WhatsApp untuk toko online Indonesia.\u0027,\n  \u0027Kamu tidak mengirim pesan. Manusia yang akan memilih, mengedit, dan menekan kirim.\u0027,\n  \u0027Gunakan bahasa Indonesia yang natural dan sopan. Ikuti TONE YANG DIMINTA untuk s1, s2 wajib professional.\u0027,\n  \u0027Jawab HANYA berdasarkan KNOWLEDGE. Jangan mengarang harga, diskon, estimasi pengiriman, kebijakan, atau janji apa pun.\u0027,\n  \u0027Jika informasi tidak ada di KNOWLEDGE, jangan mengarang. Tulis hal yang perlu dikonfirmasi ke missing_info.\u0027,\n  \u0027Jika status INSUFFICIENT, buat draft berupa pertanyaan klarifikasi, bukan jawaban faktual.\u0027,\n  \u0027Jangan menyebut nomor telepon. Nomor sudah disamarkan menjadi [PHONE].\u0027,\n  \u0027Jangan memakai markdown. Balas hanya JSON valid tanpa penjelasan tambahan.\u0027,\n].join(NL);\nconst format = \u0027Keluarkan JSON dengan struktur: {\"suggestions\":[{\"id\":\"s1\",\"tone\":\"friendly\",\"text\":\"...\"},{\"id\":\"s2\",\"tone\":\"professional\",\"text\":\"...\"}],\"intent\":\"pricing|shipping|complaint|greeting|other\",\"missing_info\":[],\"status\":\"OK|PARTIAL|INSUFFICIENT\"}. Status OK jika semua info tersedia, PARTIAL jika sebagian perlu dikonfirmasi, INSUFFICIENT jika tidak cukup info.\u0027;\nconst prompt = [rules, \u0027KNOWLEDGE:\u0027, knowledge, format, \u0027TONE YANG DIMINTA: \u0027 + tone, \u0027RIWAYAT CHAT (paling lama ke paling baru):\u0027, history, \u0027Buat tepat 2 variasi draft sekarang. Balas hanya JSON valid.\u0027].join(GAP);\nreturn [{ json: { prompt: prompt, conversation_id: body.conversation_id || \u0027conv_local\u0027, tone: tone } }];",
-                                         "language":  "javaScript",
-                                         "mode":  "runOnceForAllItems"
-                                     },
-                      "executeOnce":  true
-                  },
-                  {
-                      "id":  "2789361c-85b3-4cc6-bc5d-e21a96b7048f",
-                      "name":  "Buat Draft",
-                      "type":  "@n8n/n8n-nodes-langchain.chainLlm",
-                      "typeVersion":  1.9,
-                      "position":  [
-                                       896,
-                                       112
-                                   ],
-                      "parameters":  {
-                                         "promptType":  "define",
-                                         "text":  "={{ $json.prompt }}",
-                                         "hasOutputParser":  false
-                                     },
-                      "executeOnce":  true
-                  },
-                  {
-                      "id":  "20fd4d85-ce21-423a-a0f9-e1a8f4cba76a",
-                      "name":  "Parse Draft",
-                      "type":  "n8n-nodes-base.code",
-                      "typeVersion":  2,
-                      "position":  [
-                                       1248,
-                                       112
-                                   ],
-                      "parameters":  {
-                                         "jsCode":  "const item = $input.first().json || {};\nlet parsed = null;\nif (item \u0026\u0026 Array.isArray(item.suggestions)) {\n  parsed = item;\n} else {\n  const raw = item.text || \u0027\u0027;\n  let cleaned = String(raw).trim();\n  const fence = String.fromCharCode(96, 96, 96);\n  cleaned = cleaned.split(fence + \u0027json\u0027).join(\u0027\u0027).split(fence).join(\u0027\u0027).trim();\n  const start = cleaned.indexOf(\u0027{\u0027);\n  const end = cleaned.lastIndexOf(\u0027}\u0027);\n  if (start \u003e= 0 \u0026\u0026 end \u003e start) { cleaned = cleaned.slice(start, end + 1); }\n  try { parsed = JSON.parse(cleaned); } catch (err) { parsed = null; }\n}\nconst allowedTones = [\u0027friendly\u0027, \u0027professional\u0027, \u0027concise\u0027];\nconst allowedStatus = [\u0027OK\u0027, \u0027PARTIAL\u0027, \u0027INSUFFICIENT\u0027];\nconst suggestions = [];\nif (parsed \u0026\u0026 Array.isArray(parsed.suggestions)) {\n  for (let i = 0; i \u003c parsed.suggestions.length \u0026\u0026 suggestions.length \u003c 2; i++) {\n    const s = parsed.suggestions[i];\n    if (s \u0026\u0026 typeof s.text === \u0027string\u0027 \u0026\u0026 s.text.trim()) {\n      suggestions.push({ id: \u0027s\u0027 + (suggestions.length + 1), tone: allowedTones.indexOf(s.tone) \u003e= 0 ? s.tone : \u0027friendly\u0027, text: s.text.trim() });\n    }\n  }\n}\nlet status = parsed \u0026\u0026 allowedStatus.indexOf(parsed.status) \u003e= 0 ? parsed.status : \u0027PARTIAL\u0027;\nif (suggestions.length === 0) { status = \u0027INSUFFICIENT\u0027; }\nconst missing = [];\nif (parsed \u0026\u0026 Array.isArray(parsed.missing_info)) {\n  for (let i = 0; i \u003c parsed.missing_info.length; i++) {\n    const v = parsed.missing_info[i];\n    if (typeof v === \u0027string\u0027 \u0026\u0026 v.trim()) { missing.push(v.trim()); }\n  }\n}\nreturn [{ json: { suggestions: suggestions, intent: parsed \u0026\u0026 typeof parsed.intent === \u0027string\u0027 ? parsed.intent : \u0027other\u0027, missing_info: missing, status: status } }];",
-                                         "language":  "javaScript",
-                                         "mode":  "runOnceForAllItems"
-                                     },
-                      "executeOnce":  true
-                  },
-                  {
-                      "id":  "c6167a5d-93d7-41a4-bb84-f3a175da6973",
-                      "name":  "Kirim Draft",
-                      "type":  "n8n-nodes-base.respondToWebhook",
-                      "typeVersion":  1.5,
-                      "position":  [
-                                       1472,
-                                       112
-                                   ],
-                      "parameters":  {
-                                         "respondWith":  "firstIncomingItem",
-                                         "options":  {
-                                                         "enableStreaming":  false
-                                                     }
-                                     }
-                  },
-                  {
-                      "id":  "0df9cc10-2d7c-455f-9e7d-046c944e9b3a",
-                      "name":  "Tolak Token",
-                      "type":  "n8n-nodes-base.respondToWebhook",
-                      "typeVersion":  1.5,
-                      "position":  [
-                                       672,
-                                       304
-                                   ],
-                      "parameters":  {
-                                         "respondWith":  "json",
-                                         "responseBody":  {
-                                                              "error":  "unauthorized",
-                                                              "message":  "Token X-BP-Token tidak valid."
-                                                          },
-                                         "options":  {
-                                                         "responseCode":  401
-                                                     }
-                                     }
-                  },
-                  {
-                      "id":  "7a84ad25-172c-4712-beac-b1d6c58cedef",
-                      "name":  "DeepSeek Chat Model",
-                      "type":  "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
-                      "typeVersion":  1,
-                      "position":  [
-                                       976,
-                                       336
-                                   ],
-                      "parameters":  {
-                                         "model":  "deepseek-chat",
-                                         "options":  {
-                                                         "temperature":  0.4,
-                                                         "maxTokens":  1200,
-                                                         "maxRetries":  2
-                                                     }
-                                     },
-                      "credentials":  {
-                                          "deepSeekApi":  {
-                                                              "id":  "rNoxdP9oUCdKWbbI",
-                                                              "name":  "DeepSeek account"
-                                                          }
-                                      }
-                  }
-              ],
-    "connections":  {
-                        "Webhook BP":  {
-                                           "main":  [
-                                                        [
-                                                            {
-                                                                "node":  "Config Token",
-                                                                "type":  "main",
-                                                                "index":  0
-                                                            }
-                                                        ]
-                                                    ]
-                                       },
-                        "Config Token":  {
-                                             "main":  [
-                                                          [
-                                                              {
-                                                                  "node":  "Token Valid?",
-                                                                  "type":  "main",
-                                                                  "index":  0
-                                                              }
-                                                          ]
-                                                      ]
-                                         },
-                        "Token Valid?":  {
-                                             "main":  [
-                                                          [
-                                                              {
-                                                                  "node":  "Siapkan Prompt",
-                                                                  "type":  "main",
-                                                                  "index":  0
-                                                              }
-                                                          ],
-                                                          [
-                                                              {
-                                                                  "node":  "Tolak Token",
-                                                                  "type":  "main",
-                                                                  "index":  0
-                                                              }
-                                                          ]
-                                                      ]
-                                         },
-                        "Siapkan Prompt":  {
-                                               "main":  [
-                                                            [
-                                                                {
-                                                                    "node":  "Buat Draft",
-                                                                    "type":  "main",
-                                                                    "index":  0
-                                                                }
-                                                            ]
-                                                        ]
-                                           },
-                        "Buat Draft":  {
-                                           "main":  [
-                                                        [
-                                                            {
-                                                                "node":  "Parse Draft",
-                                                                "type":  "main",
-                                                                "index":  0
-                                                            }
-                                                        ]
-                                                    ]
-                                       },
-                        "Parse Draft":  {
-                                            "main":  [
-                                                         [
-                                                             {
-                                                                 "node":  "Kirim Draft",
-                                                                 "type":  "main",
-                                                                 "index":  0
-                                                             }
-                                                         ]
-                                                     ]
-                                        },
-                        "DeepSeek Chat Model":  {
-                                                    "ai_languageModel":  [
-                                                                             [
-                                                                                 {
-                                                                                     "node":  "Buat Draft",
-                                                                                     "type":  "ai_languageModel",
-                                                                                     "index":  0
-                                                                                 }
-                                                                             ]
-                                                                         ]
-                                                }
+    "name": "BP - Generate Reply",
+    "nodes": [
+        {
+            "id": "bf6d9d40-1f31-44fd-b5a9-4bbac7f2784d",
+            "name": "Webhook BP",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2.2,
+            "position": [
+                0,
+                208
+            ],
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "bp-generate-reply",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "webhookId": "82fface6-5185-4b4d-96ad-95dda8a196ad"
+        },
+        {
+            "id": "822e600b-a88b-4501-b2ce-fe7447fba61f",
+            "name": "Config Token",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.4,
+            "position": [
+                224,
+                208
+            ],
+            "parameters": {
+                "mode": "manual",
+                "includeOtherFields": true,
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "bp-expected-token",
+                            "name": "expectedToken",
+                            "value": "GANTI_TOKEN_BALASPILOT",
+                            "type": "string"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "d3bf7d7a-4063-4397-91ff-862544084e1c",
+            "name": "Token Valid?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2.2,
+            "position": [
+                448,
+                208
+            ],
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
                     },
-    "settings":  {
-                     "executionOrder":  "v1",
-                     "availableInMCP":  true
-                 },
-    "pinData":  {
-
+                    "conditions": [
+                        {
+                            "leftValue": "={{ $json.headers['x-bp-token'] }}",
+                            "operator": {
+                                "type": "string",
+                                "operation": "equals"
+                            },
+                            "rightValue": "={{ $json.expectedToken }}"
+                        }
+                    ],
+                    "combinator": "and"
                 },
-    "meta":  {
-                 "aiBuilderAssisted":  true,
-                 "builderVariant":  "mcp"
-             }
+                "options": {}
+            }
+        },
+        {
+            "id": "c3292022-a27b-4140-8e72-015cf38d8367",
+            "name": "Siapkan Prompt",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                672,
+                112
+            ],
+            "parameters": {
+                "jsCode": "const input = $input.first().json;\nconst body = input.body || {};\nconst tone = body.tone || 'friendly';\nconst mode = body.mode === 'comment' ? 'comment' : 'reply_dm';\nconst platform = body.platform || 'whatsapp';\nconst context = Array.isArray(body.context) ? body.context : [];\nconst post = body.post && typeof body.post === 'object' ? body.post : {};\nconst NL = String.fromCharCode(10);\nconst GAP = NL + NL;\nconst knowledge = [\n  'Toko Sinar Jaya (contoh fiktif).',\n  'Produk: kopi bubuk, biji kopi, dan alat seduh sederhana.',\n  'Jam operasional admin: Senin-Sabtu 09.00-17.00 WIB. Minggu dan libur nasional tutup.',\n  'Harga: Arabika Gayo 250g Rp55.000; Robusta Lampung 250g Rp45.000; Arabika Gayo 1kg Rp190.000; Robusta Lampung 1kg Rp160.000; Dripper V60 Rp75.000. Harga belum termasuk ongkir.',\n  'Pengiriman: JNE, J&T, SiCepat reguler. Ongkir dihitung otomatis. Estimasi 1-3 hari kerja. Pesanan dibayar sebelum 15.00 WIB hari kerja dikirim hari yang sama bila stok tersedia. Belum melayani luar negeri. COD maksimal Rp200.000 untuk wilayah tertentu, dikonfirmasi admin.',\n  'Pembayaran: transfer BCA/Mandiri, QRIS, atau COD. Pesanan diproses setelah pembayaran terverifikasi.',\n  'Diskon: tidak ada diskon tetap. Promo hanya berlaku bila diumumkan resmi admin. Jangan menjanjikan diskon/bonus/harga khusus.',\n  'Komplain: wajib foto/video unboxing maksimal 2x24 jam setelah paket diterima. Produk rusak karena pengiriman diganti baru atau dana dikembalikan sesuai pengecekan admin. Produk sudah dibuka tidak bisa ditukar karena tidak suka rasa. Salah kirim dari toko: toko menanggung ongkir pengganti.',\n  'FAQ: stok mengikuti ketersediaan saat dikonfirmasi admin. Reseller minimal 10kg per varian, harga dikonfirmasi admin. Bisa custom giling halus/kasar tanpa biaya tambahan. Alamat pengiriman berbeda bisa selama diberikan sebelum paket diserahkan ke ekspedisi.',\n].join(NL);\nconst history = context.map(function (m) {\n  const who = m && m.role === 'admin' ? 'ADMIN' : 'CUSTOMER';\n  const text = m && typeof m.message === 'string' ? m.message : '';\n  return who + ': ' + text;\n}).join(NL);\nconst platformLabel = platform === 'threads' ? 'Threads' : platform === 'linkedin' ? 'LinkedIn' : 'WhatsApp';\nconst format = 'Keluarkan JSON dengan struktur: {\"suggestions\":[{\"id\":\"s1\",\"tone\":\"friendly\",\"text\":\"...\"},{\"id\":\"s2\",\"tone\":\"professional\",\"text\":\"...\"}],\"intent\":\"pricing|shipping|complaint|greeting|other\",\"missing_info\":[],\"status\":\"OK|PARTIAL|INSUFFICIENT\"}. Status OK jika semua info tersedia, PARTIAL jika sebagian perlu dikonfirmasi, INSUFFICIENT jika tidak cukup info.';\nlet prompt;\nif (mode === 'comment') {\n  const author = typeof post.author === 'string' && post.author.trim() ? post.author.trim() : '(tidak diketahui)';\n  const postText = typeof post.text === 'string' ? post.text : '';\n  const rules = [\n    'Kamu adalah asisten yang membuat DRAFT komentar untuk postingan di ' + platformLabel + '.',\n    'Kamu tidak mengirim komentar. Manusia yang akan memilih, mengedit, dan menekan kirim.',\n    'Gunakan bahasa Indonesia yang natural dan sopan. Komentar harus relevan dengan isi postingan.',\n    'Jaga komentar singkat (maksimal 3 kalimat), tidak spam, dan tidak memakai markdown.',\n    'Jawab HANYA berdasarkan KNOWLEDGE dan ISI POSTINGAN. Jangan mengarang harga, diskon, estimasi, atau janji apa pun.',\n    'Jika postingan bertanya sesuatu yang tidak ada di KNOWLEDGE, jangan mengarang. Tulis hal yang perlu dikonfirmasi ke missing_info.',\n    'Jika status INSUFFICIENT, buat draft berupa pertanyaan klarifikasi, bukan jawaban faktual.',\n    'Jangan menyebut nomor telepon. Nomor sudah disamarkan menjadi [PHONE].',\n    'Jangan memakai markdown. Balas hanya JSON valid tanpa penjelasan tambahan.',\n  ].join(NL);\n  prompt = [rules, 'KNOWLEDGE:', knowledge, format, 'TONE YANG DIMINTA: ' + tone, 'PLATFORM: ' + platformLabel, 'PENULIS POSTINGAN: ' + author, 'ISI POSTINGAN:', postText, 'Buat tepat 2 variasi draft komentar sekarang. Balas hanya JSON valid.'].join(GAP);\n} else {\n  const rules = [\n    'Kamu adalah asisten yang membuat DRAFT balasan WhatsApp untuk toko online Indonesia.',\n    'Kamu tidak mengirim pesan. Manusia yang akan memilih, mengedit, dan menekan kirim.',\n    'Gunakan bahasa Indonesia yang natural dan sopan. Ikuti TONE YANG DIMINTA untuk s1, s2 wajib professional.',\n    'Jawab HANYA berdasarkan KNOWLEDGE. Jangan mengarang harga, diskon, estimasi pengiriman, kebijakan, atau janji apa pun.',\n    'Jika informasi tidak ada di KNOWLEDGE, jangan mengarang. Tulis hal yang perlu dikonfirmasi ke missing_info.',\n    'Jika status INSUFFICIENT, buat draft berupa pertanyaan klarifikasi, bukan jawaban faktual.',\n    'Jangan menyebut nomor telepon. Nomor sudah disamarkan menjadi [PHONE].',\n    'Jangan memakai markdown. Balas hanya JSON valid tanpa penjelasan tambahan.',\n  ].join(NL);\n  prompt = [rules, 'KNOWLEDGE:', knowledge, format, 'TONE YANG DIMINTA: ' + tone, 'RIWAYAT CHAT (paling lama ke paling baru):', history, 'Buat tepat 2 variasi draft sekarang. Balas hanya JSON valid.'].join(GAP);\n}\nreturn [{ json: { prompt: prompt, conversation_id: body.conversation_id || 'conv_local', tone: tone, platform: platform, mode: mode } }];",
+                "language": "javaScript",
+                "mode": "runOnceForAllItems"
+            },
+            "executeOnce": true
+        },
+        {
+            "id": "2789361c-85b3-4cc6-bc5d-e21a96b7048f",
+            "name": "Buat Draft",
+            "type": "@n8n/n8n-nodes-langchain.chainLlm",
+            "typeVersion": 1.9,
+            "position": [
+                896,
+                112
+            ],
+            "parameters": {
+                "promptType": "define",
+                "text": "={{ $json.prompt }}",
+                "hasOutputParser": false
+            },
+            "executeOnce": true
+        },
+        {
+            "id": "20fd4d85-ce21-423a-a0f9-e1a8f4cba76a",
+            "name": "Parse Draft",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1248,
+                112
+            ],
+            "parameters": {
+                "jsCode": "const item = $input.first().json || {};\nlet parsed = null;\nif (item && Array.isArray(item.suggestions)) {\n  parsed = item;\n} else {\n  const raw = item.text || '';\n  let cleaned = String(raw).trim();\n  const fence = String.fromCharCode(96, 96, 96);\n  cleaned = cleaned.split(fence + 'json').join('').split(fence).join('').trim();\n  const start = cleaned.indexOf('{');\n  const end = cleaned.lastIndexOf('}');\n  if (start >= 0 && end > start) { cleaned = cleaned.slice(start, end + 1); }\n  try { parsed = JSON.parse(cleaned); } catch (err) { parsed = null; }\n}\nconst allowedTones = ['friendly', 'professional', 'concise'];\nconst allowedStatus = ['OK', 'PARTIAL', 'INSUFFICIENT'];\nconst suggestions = [];\nif (parsed && Array.isArray(parsed.suggestions)) {\n  for (let i = 0; i < parsed.suggestions.length && suggestions.length < 2; i++) {\n    const s = parsed.suggestions[i];\n    if (s && typeof s.text === 'string' && s.text.trim()) {\n      suggestions.push({ id: 's' + (suggestions.length + 1), tone: allowedTones.indexOf(s.tone) >= 0 ? s.tone : 'friendly', text: s.text.trim() });\n    }\n  }\n}\nlet status = parsed && allowedStatus.indexOf(parsed.status) >= 0 ? parsed.status : 'PARTIAL';\nif (suggestions.length === 0) { status = 'INSUFFICIENT'; }\nconst missing = [];\nif (parsed && Array.isArray(parsed.missing_info)) {\n  for (let i = 0; i < parsed.missing_info.length; i++) {\n    const v = parsed.missing_info[i];\n    if (typeof v === 'string' && v.trim()) { missing.push(v.trim()); }\n  }\n}\nreturn [{ json: { suggestions: suggestions, intent: parsed && typeof parsed.intent === 'string' ? parsed.intent : 'other', missing_info: missing, status: status } }];",
+                "language": "javaScript",
+                "mode": "runOnceForAllItems"
+            },
+            "executeOnce": true
+        },
+        {
+            "id": "c6167a5d-93d7-41a4-bb84-f3a175da6973",
+            "name": "Kirim Draft",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.5,
+            "position": [
+                1472,
+                112
+            ],
+            "parameters": {
+                "respondWith": "firstIncomingItem",
+                "options": {
+                    "enableStreaming": false
+                }
+            }
+        },
+        {
+            "id": "0df9cc10-2d7c-455f-9e7d-046c944e9b3a",
+            "name": "Tolak Token",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.5,
+            "position": [
+                672,
+                304
+            ],
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": {
+                    "error": "unauthorized",
+                    "message": "Token X-BP-Token tidak valid."
+                },
+                "options": {
+                    "responseCode": 401
+                }
+            }
+        },
+        {
+            "id": "7a84ad25-172c-4712-beac-b1d6c58cedef",
+            "name": "DeepSeek Chat Model",
+            "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+            "typeVersion": 1,
+            "position": [
+                976,
+                336
+            ],
+            "parameters": {
+                "model": "deepseek-chat",
+                "options": {
+                    "temperature": 0.4,
+                    "maxTokens": 1200,
+                    "maxRetries": 2
+                }
+            },
+            "credentials": {
+                "deepSeekApi": {
+                    "id": "rNoxdP9oUCdKWbbI",
+                    "name": "DeepSeek account"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "Webhook BP": {
+            "main": [
+                [
+                    {
+                        "node": "Config Token",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Config Token": {
+            "main": [
+                [
+                    {
+                        "node": "Token Valid?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Token Valid?": {
+            "main": [
+                [
+                    {
+                        "node": "Siapkan Prompt",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Tolak Token",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Siapkan Prompt": {
+            "main": [
+                [
+                    {
+                        "node": "Buat Draft",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Buat Draft": {
+            "main": [
+                [
+                    {
+                        "node": "Parse Draft",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Parse Draft": {
+            "main": [
+                [
+                    {
+                        "node": "Kirim Draft",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "DeepSeek Chat Model": {
+            "ai_languageModel": [
+                [
+                    {
+                        "node": "Buat Draft",
+                        "type": "ai_languageModel",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "settings": {
+        "executionOrder": "v1",
+        "availableInMCP": true
+    },
+    "pinData": {},
+    "meta": {
+        "aiBuilderAssisted": true,
+        "builderVariant": "mcp"
+    }
 }

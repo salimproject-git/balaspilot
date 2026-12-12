@@ -6,7 +6,7 @@
   "description": "BalasPilot - WhatsApp Web reply drafting side panel (Manifest V3)",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --config vite.content.config.ts"
+    "build": "tsc --noEmit && vite build && node scripts/build-content.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

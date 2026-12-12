@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
-import { sendToWhatsApp } from '../shared/messaging'
+import { useEffect, useMemo, useState } from 'react'
+import { getActivePlatform, sendToActiveTab } from '../shared/messaging'
+import { PLATFORM_LABEL } from '../shared/platform'
 import { loadSettings } from '../shared/settings'
 import {
   TONE_LABEL,
@@ -7,6 +8,9 @@ import {
   type GenerateRequest,
   type GenerateResponse,
   type GetMessagesResult,
+  type GetPostContextResult,
+  type Platform,
+  type TargetSelectedMessage,
   type Tone,
 } from '../shared/types'
 import { requestDraft } from '../shared/webhook'
@@ -35,6 +39,44 @@ export default function App() {
   const [insertNotice, setInsertNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const [sending, setSending] = useState(false)
   const [openPanel, setOpenPanel] = useState<'debug' | 'settings' | null>(null)
+  const [platform, setPlatform] = useState<Platform | null>(null)
+  const [linkedinTarget, setLinkedinTarget] = useState<string | null>(null)
+  const [targetNotice, setTargetNotice] = useState<string | null>(null)
+
+  // Pantau tab aktif supaya mode (WhatsApp / Threads / LinkedIn) berubah otomatis.
+  useEffect(() => {
+    let alive = true
+
+    async function refresh() {
+      const next = await getActivePlatform().catch(() => null)
+      if (!alive) return
+      setPlatform(next)
+      if (next !== 'linkedin') setLinkedinTarget(null)
+    }
+
+    void refresh()
+    const onActivated = () => void refresh()
+    const onUpdated = (_tabId: number, info: chrome.tabs.OnUpdatedInfo) => {
+      if (info.url || info.status === 'complete') void refresh()
+    }
+    const onMessage = (message: unknown) => {
+      const msg = message as TargetSelectedMessage
+      if (msg?.type === 'BP_TARGET_SELECTED' && msg.platform === 'linkedin') {
+        setLinkedinTarget(msg.targetId)
+        setTargetNotice('Target postingan LinkedIn dipilih. Klik Generate Komentar.')
+      }
+    }
+
+    chrome.tabs.onActivated.addListener(onActivated)
+    chrome.tabs.onUpdated.addListener(onUpdated)
+    chrome.runtime.onMessage.addListener(onMessage)
+    return () => {
+      alive = false
+      chrome.tabs.onActivated.removeListener(onActivated)
+      chrome.tabs.onUpdated.removeListener(onUpdated)
+      chrome.runtime.onMessage.removeListener(onMessage)
+    }
+  }, [])
 
   const suggestions = useMemo(
     () => (result ? result.suggestions.slice(0, MAX_SUGGESTIONS) : []),
@@ -50,6 +92,7 @@ export default function App() {
     setPhase('loading')
     setError(null)
     setInsertNotice(null)
+    setTargetNotice(null)
     try {
       const settings = await loadSettings()
       if (!settings.webhookUrl.trim()) {
@@ -59,18 +102,47 @@ export default function App() {
         throw new Error('Token belum diisi. Buka Pengaturan koneksi n8n dan samakan dengan n8n.')
       }
 
-      const { messages } = await sendToWhatsApp<GetMessagesResult>({
-        type: 'BP_GET_MESSAGES',
-        count: settings.count,
-      })
-      if (messages.length === 0) {
-        throw new Error('Tidak ada pesan yang bisa dibaca dari chat ini.')
+      const active = await getActivePlatform()
+      if (!active) {
+        throw new Error(
+          'Tab aktif bukan WhatsApp Web, Threads, atau LinkedIn. Buka salah satunya lalu coba lagi.',
+        )
       }
+      setPlatform(active)
 
-      const request: GenerateRequest = {
-        conversation_id: 'conv_local',
-        tone,
-        context: messages.map((m) => ({ role: m.role, message: maskPhones(m.message) })),
+      let request: GenerateRequest
+      if (active === 'whatsapp') {
+        const { messages } = await sendToActiveTab<GetMessagesResult>({
+          type: 'BP_GET_MESSAGES',
+          count: settings.count,
+        })
+        if (messages.length === 0) {
+          throw new Error('Tidak ada pesan yang bisa dibaca dari chat ini.')
+        }
+        request = {
+          platform: 'whatsapp',
+          mode: 'reply_dm',
+          conversation_id: 'conv_local',
+          tone,
+          context: messages.map((m) => ({ role: m.role, message: maskPhones(m.message) })),
+        }
+      } else {
+        const { post } = await sendToActiveTab<GetPostContextResult>({
+          type: 'BP_GET_POST_CONTEXT',
+          count: settings.count,
+          targetId: active === 'linkedin' ? (linkedinTarget ?? undefined) : undefined,
+        })
+        if (!post.text.trim()) {
+          throw new Error('Teks postingan kosong, tidak ada yang bisa dijadikan bahan komentar.')
+        }
+        request = {
+          platform: active,
+          mode: 'comment',
+          conversation_id: 'conv_local',
+          tone,
+          context: [],
+          post: { author: post.author, text: maskPhones(post.text) },
+        }
       }
 
       const next = await requestDraft(settings, request)
@@ -97,8 +169,11 @@ export default function App() {
     if (!draft.trim()) return
     setInsertNotice(null)
     try {
-      await sendToWhatsApp<null>({ type: 'BP_INSERT_TEXT', text: draft })
-      setInsertNotice({ ok: true, text: 'Teks dimasukkan ke kolom chat. Periksa lalu kirim manual.' })
+      await sendToActiveTab<null>({ type: 'BP_INSERT_TEXT', text: draft })
+      setInsertNotice({
+        ok: true,
+        text: `Teks dimasukkan ke ${targetLabel}. Periksa lalu kirim manual.`,
+      })
     } catch (e) {
       setInsertNotice({ ok: false, text: e instanceof Error ? e.message : 'Gagal memasukkan teks.' })
     }
@@ -109,14 +184,26 @@ export default function App() {
     setInsertNotice(null)
     setSending(true)
     try {
-      await sendToWhatsApp<null>({ type: 'BP_SEND_TEXT', text: draft })
-      setInsertNotice({ ok: true, text: 'Pesan sudah dikirim. Cek di WhatsApp.' })
+      await sendToActiveTab<null>({ type: 'BP_SEND_TEXT', text: draft })
+      setInsertNotice({ ok: true, text: `Pesan sudah dikirim. Cek di ${targetLabel}.` })
     } catch (e) {
       setInsertNotice({ ok: false, text: e instanceof Error ? e.message : 'Gagal mengirim pesan.' })
     } finally {
       setSending(false)
     }
   }
+
+  const isSocial = platform === 'threads' || platform === 'linkedin'
+  const targetLabel = platform ? PLATFORM_LABEL[platform] : 'kolom chat'
+  const generateLabel = isSocial ? 'Generate Komentar' : 'Generate Reply'
+  const emptyHint =
+    platform === 'threads'
+      ? 'Buka satu thread/postingan di Threads, lalu klik Generate Komentar.'
+      : platform === 'linkedin'
+        ? 'Buka postingan LinkedIn (klik Comment untuk memilih target), lalu klik Generate Komentar.'
+        : platform === 'whatsapp'
+          ? 'Buka chat di WhatsApp Web, lalu klik Generate Reply.'
+          : 'Buka tab WhatsApp Web, Threads, atau LinkedIn, lalu klik Generate.'
 
   const busy = phase === 'loading'
   const canAct = !!selected && draft.trim().length > 0 && !sending
@@ -189,6 +276,24 @@ export default function App() {
       {openPanel === 'debug' && <DebugPanel />}
       {openPanel === 'settings' && <SettingsPanel />}
 
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span
+          className={`rounded-full px-2 py-0.5 font-semibold ${
+            platform ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-800'
+          }`}
+        >
+          {platform ? PLATFORM_LABEL[platform] : 'Tab tidak didukung'}
+        </span>
+        {isSocial && <span className="text-slate-400">mode komentar</span>}
+        {linkedinTarget && <span className="font-medium text-emerald-600">target dipilih</span>}
+      </div>
+
+      {targetNotice && (
+        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-700">
+          {targetNotice}
+        </div>
+      )}
+
       <div className="flex items-center gap-2">
         <label htmlFor="tone" className="text-xs font-medium text-slate-600">
           Tone
@@ -212,7 +317,7 @@ export default function App() {
           disabled={busy}
           className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {busy ? 'Membuat…' : result ? 'Regenerate' : 'Generate Reply'}
+          {busy ? 'Membuat…' : result ? 'Regenerate' : generateLabel}
         </button>
       </div>
 
@@ -230,7 +335,7 @@ export default function App() {
 
       {!busy && !result && !error && (
         <div className="rounded-md border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
-          Buka chat di WhatsApp Web, lalu klik <strong>Generate Reply</strong>.
+          {emptyHint}
         </div>
       )}
 
@@ -241,6 +346,12 @@ export default function App() {
           >
             {result.status}
           </span>
+
+          {result.missing_info.length > 0 && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+              Perlu dikonfirmasi dulu: {result.missing_info.join('; ')}
+            </div>
+          )}
 
           <div className="flex flex-col gap-2">
             {suggestions.map((s, i) => {

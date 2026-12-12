@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { sendToWhatsApp } from '../shared/messaging'
-import type { GetMessagesResult } from '../shared/types'
+import { sendToActiveTab } from '../shared/messaging'
+import type { GetMessagesResult, GetPostContextResult } from '../shared/types'
 
-// Panel debug untuk mengecek ekstraksi pesan dan insertText di WhatsApp Web.
+// Panel debug untuk mengecek ekstraksi pesan/postingan dan insertText
+// di tab aktif (WhatsApp / Threads / LinkedIn).
 // Tidak mengirim apa pun dan tidak menyimpan isi chat.
 
 const TEST_TEXT = 'Halo, ini tes BalasPilot. Ini draft, jangan dikirim.'
@@ -10,6 +11,7 @@ const TEST_TEXT = 'Halo, ini tes BalasPilot. Ini draft, jangan dikirim.'
 export default function DebugPanel() {
   const [count, setCount] = useState(10)
   const [result, setResult] = useState<GetMessagesResult | null>(null)
+  const [post, setPost] = useState<GetPostContextResult | null>(null)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -17,11 +19,30 @@ export default function DebugPanel() {
     setBusy(true)
     setNotice(null)
     try {
-      const data = await sendToWhatsApp<GetMessagesResult>({ type: 'BP_GET_MESSAGES', count })
+      const data = await sendToActiveTab<GetMessagesResult>({ type: 'BP_GET_MESSAGES', count })
       setResult(data)
+      setPost(null)
     } catch (e) {
       setResult(null)
       setNotice({ ok: false, text: e instanceof Error ? e.message : 'Gagal membaca pesan.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function readPost() {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const data = await sendToActiveTab<GetPostContextResult>({
+        type: 'BP_GET_POST_CONTEXT',
+        count,
+      })
+      setPost(data)
+      setResult(null)
+    } catch (e) {
+      setPost(null)
+      setNotice({ ok: false, text: e instanceof Error ? e.message : 'Gagal membaca postingan.' })
     } finally {
       setBusy(false)
     }
@@ -31,8 +52,8 @@ export default function DebugPanel() {
     setBusy(true)
     setNotice(null)
     try {
-      await sendToWhatsApp<null>({ type: 'BP_INSERT_TEXT', text: TEST_TEXT })
-      setNotice({ ok: true, text: 'Teks tes berhasil masuk ke kolom chat. Jangan kirim.' })
+      await sendToActiveTab<null>({ type: 'BP_INSERT_TEXT', text: TEST_TEXT })
+      setNotice({ ok: true, text: 'Teks tes berhasil masuk ke kolom tulis. Jangan kirim.' })
     } catch (e) {
       setNotice({ ok: false, text: e instanceof Error ? e.message : 'Gagal memasukkan teks.' })
     } finally {
@@ -66,6 +87,14 @@ export default function DebugPanel() {
         </button>
         <button
           type="button"
+          onClick={readPost}
+          disabled={busy}
+          className="rounded border border-slate-400 px-2 py-1 text-[11px] font-medium hover:bg-slate-50 disabled:opacity-50"
+        >
+          Baca postingan
+        </button>
+        <button
+          type="button"
           onClick={tryInsert}
           disabled={busy}
           className="rounded border border-slate-400 px-2 py-1 text-[11px] font-medium hover:bg-slate-50 disabled:opacity-50"
@@ -76,6 +105,16 @@ export default function DebugPanel() {
 
       {notice && (
         <p className={`mt-2 ${notice.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{notice.text}</p>
+      )}
+
+      {post && (
+        <div className="mt-2 space-y-1 rounded bg-slate-50 p-1.5">
+          <p className="text-[10px] text-slate-500">strategy={post.meta.strategy}</p>
+          <p className="text-[11px] font-medium text-slate-700">{post.post.author ?? '(tanpa nama)'}</p>
+          <p className="whitespace-pre-wrap break-words text-slate-700">
+            {post.post.text.length > 240 ? `${post.post.text.slice(0, 240)}…` : post.post.text}
+          </p>
+        </div>
       )}
 
       {result && (

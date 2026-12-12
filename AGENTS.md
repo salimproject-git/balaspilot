@@ -1,8 +1,10 @@
 # AGENTS.md — Aturan Proyek BalasPilot
 
 BalasPilot = Chrome extension (Manifest V3) berupa Side Panel untuk membantu membalas chat
-WhatsApp Web (WA Business, dipakai pribadi). AI hanya membuat **DRAFT**. Manusia memilih,
-mengedit, lalu memutuskan: masukkan ke kolom ketik saja, atau kirim lewat tombol kirim.
+WhatsApp Web (WA Business, dipakai pribadi), membuat komentar di Threads, dan komentar/reply di
+LinkedIn. Mode otomatis mengikuti tab aktif (WhatsApp/Threads/LinkedIn). AI hanya membuat
+**DRAFT**. Manusia memilih, mengedit, lalu memutuskan: masukkan ke kolom ketik saja, atau kirim
+lewat tombol kirim.
 
 ## ATURAN KERAS (tidak boleh dilanggar)
 
@@ -11,8 +13,10 @@ mengedit, lalu memutuskan: masukkan ke kolom ketik saja, atau kirim lewat tombol
    mengirim tanpa aksi user (mis. otomatis setelah Generate, setelah insert, atau dari latar
    belakang). Tombol "masukkan saja" tidak boleh mengirim.
 2. **Dilarang library WhatsApp tidak resmi** (Baileys, whatsapp-web.js, dll.).
-3. **Hanya aktif saat tombol Generate diklik.** Tidak ada polling, tidak ada pembacaan chat
-   di latar belakang.
+3. **Hanya aktif saat user memicu.** Tidak ada polling, tidak ada pembacaan chat/postingan di
+   latar belakang. Baca konteks hanya saat tombol Generate diklik. Tombol kecil "BalasPilot" di
+   kolom komentar LinkedIn hanya disuntik saat user memfokuskan kolom komentar (bukan observer
+   atau timer), dan hanya memilih target — tidak membaca/mengirim apa pun.
 4. **Jangan simpan isi chat di mana pun.** Tidak ada database, tidak ada log isi pesan,
    tidak ada `chrome.storage` untuk chat. Stateless.
 5. **Jangan taruh API key/token di repo.** Template di `.env.example`, `.env` masuk
@@ -28,7 +32,8 @@ mengedit, lalu memutuskan: masukkan ke kolom ketik saja, atau kirim lewat tombol
 ## Stack
 
 - Vite + React + TypeScript + Tailwind, Manifest V3, `chrome.sidePanel`.
-- Content script untuk `https://web.whatsapp.com/*`.
+- Content script terpisah per platform: `https://web.whatsapp.com/*`,
+  `https://www.threads.net/*` (+ `threads.net`, `threads.com`), `https://www.linkedin.com/*`.
 - Konfigurasi Vite multi-entry biasa (bukan `@crxjs/vite-plugin`) supaya build stabil dan
   tidak bergantung pada plugin beta; content script dibangun terpisah sebagai IIFE karena
   MV3 tidak mendukung ESM untuk `content_scripts`.
@@ -50,11 +55,17 @@ Request (POST webhook, header `X-BP-Token`):
 
 ```json
 {
+  "platform": "whatsapp | threads | linkedin",
+  "mode": "reply_dm | comment",
   "conversation_id": "conv_local",
   "tone": "friendly",
-  "context": [{ "role": "customer", "message": "..." }, { "role": "admin", "message": "..." }]
+  "context": [{ "role": "customer", "message": "..." }, { "role": "admin", "message": "..." }],
+  "post": { "author": "...", "text": "..." }
 }
 ```
+
+- `context` diisi untuk `reply_dm` (WhatsApp). `post` diisi untuk `comment` (Threads/LinkedIn).
+- Workflow n8n memilih prompt DM vs komentar berdasarkan `mode`.
 
 Response (sinkron):
 
@@ -78,5 +89,7 @@ Response (sinkron):
 
 - Timeout request 30 detik, satu retry manual lewat tombol.
 - Error yang ditangani: webhook mati, token salah, respons bukan JSON valid.
-- Semua selector WhatsApp dikumpulkan di `extension/src/content/selectors.ts`.
+- Semua selector per platform dikumpulkan: WhatsApp di `extension/src/content/selectors.ts`,
+  Threads di `extension/src/content/threads/selectors.ts`, LinkedIn di
+  `extension/src/content/linkedin/selectors.ts`.
 - Jika selector gagal: error jelas + fallback "Pakai teks yang saya seleksi" dan kolom paste manual.
