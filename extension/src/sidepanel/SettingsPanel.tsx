@@ -69,17 +69,6 @@ export default function SettingsPanel() {
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-[10px] text-slate-500">
-          Konteks jawaban (opsional)
-          <textarea
-            value={settings.context}
-            onChange={(e) => update({ context: e.target.value })}
-            rows={4}
-            placeholder="Contoh: Saya pemilik toko kopi rumahan di Bandung. Jawab santai, singkat, jangan menjanjikan diskon."
-            className="resize-y rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"
-          />
-        </label>
-
         <div className="flex items-end gap-2">
           <label className="flex flex-col gap-1 text-[10px] text-slate-500">
             Jumlah pesan konteks

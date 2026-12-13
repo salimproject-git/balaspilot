@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getActivePlatform, sendToActiveTab } from '../shared/messaging'
 import { PLATFORM_LABEL } from '../shared/platform'
-import { loadSettings } from '../shared/settings'
+import { loadSettings, saveSettings } from '../shared/settings'
 import {
   TONE_LABEL,
   TONES,
@@ -42,6 +42,14 @@ export default function App() {
   const [platform, setPlatform] = useState<Platform | null>(null)
   const [linkedinTarget, setLinkedinTarget] = useState<string | null>(null)
   const [targetNotice, setTargetNotice] = useState<string | null>(null)
+  const [context, setContext] = useState('')
+
+  // Muat konteks jawaban tersimpan saat side panel dibuka.
+  useEffect(() => {
+    loadSettings()
+      .then((s) => setContext(s.context))
+      .catch(() => {})
+  }, [])
 
   // Pantau tab aktif supaya mode (WhatsApp / Threads / LinkedIn) berubah otomatis.
   useEffect(() => {
@@ -110,9 +118,7 @@ export default function App() {
       }
       setPlatform(active)
 
-      const userContext = settings.context.trim()
-        ? maskPhones(settings.context.trim())
-        : undefined
+      const userContext = context.trim() ? maskPhones(context.trim()) : undefined
 
       let request: GenerateRequest
       if (active === 'whatsapp') {
@@ -169,6 +175,15 @@ export default function App() {
     setSelectedId(s.id)
     setDraft(s.text)
     setInsertNotice(null)
+  }
+
+  async function persistContext() {
+    try {
+      const s = await loadSettings()
+      await saveSettings({ ...s, context: context.trim() })
+    } catch {
+      // Abaikan: konteks tetap dipakai untuk generate sesi ini.
+    }
   }
 
   async function insertToChat() {
@@ -325,6 +340,21 @@ export default function App() {
         >
           {busy ? 'Membuat…' : result ? 'Regenerate' : generateLabel}
         </button>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor="answer-context" className="text-xs font-medium text-slate-600">
+          Konteks jawaban <span className="font-normal text-slate-400">(opsional)</span>
+        </label>
+        <textarea
+          id="answer-context"
+          value={context}
+          onChange={(e) => setContext(e.target.value)}
+          onBlur={persistContext}
+          rows={2}
+          placeholder="Mis. Saya pemilik toko kopi. Jawab santai, jangan janjikan diskon."
+          className="w-full resize-y rounded-md border border-slate-300 bg-white p-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
       </div>
 
       {error && (
