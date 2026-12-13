@@ -110,6 +110,10 @@ export default function App() {
       }
       setPlatform(active)
 
+      const userContext = settings.context.trim()
+        ? maskPhones(settings.context.trim())
+        : undefined
+
       let request: GenerateRequest
       if (active === 'whatsapp') {
         const { messages } = await sendToActiveTab<GetMessagesResult>({
@@ -125,6 +129,7 @@ export default function App() {
           conversation_id: 'conv_local',
           tone,
           context: messages.map((m) => ({ role: m.role, message: maskPhones(m.message) })),
+          user_context: userContext,
         }
       } else {
         const { post } = await sendToActiveTab<GetPostContextResult>({
@@ -141,6 +146,7 @@ export default function App() {
           conversation_id: 'conv_local',
           tone,
           context: [],
+          user_context: userContext,
           post: { author: post.author, text: maskPhones(post.text) },
         }
       }

@@ -26,6 +26,7 @@ export default function SettingsPanel() {
         webhookUrl: settings.webhookUrl.trim(),
         token: settings.token.trim(),
         count: Math.min(Math.max(Math.trunc(settings.count) || 10, 1), 30),
+        context: settings.context.trim(),
       })
       setNotice('Pengaturan tersimpan.')
     } catch {
@@ -65,6 +66,17 @@ export default function SettingsPanel() {
             onChange={(e) => update({ token: e.target.value })}
             placeholder="Samakan dengan node Config Token di n8n"
             className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1 text-[10px] text-slate-500">
+          Konteks jawaban (opsional)
+          <textarea
+            value={settings.context}
+            onChange={(e) => update({ context: e.target.value })}
+            rows={4}
+            placeholder="Contoh: Saya pemilik toko kopi rumahan di Bandung. Jawab santai, singkat, jangan menjanjikan diskon."
+            className="resize-y rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"
           />
         </label>
 

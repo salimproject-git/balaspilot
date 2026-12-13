@@ -25,6 +25,8 @@ export interface GenerateRequest {
   conversation_id: string
   tone: Tone
   context: ChatMessage[]
+  /** Konteks jawaban dari user (opsional). Dipakai AI sebagai dasar sudut pandang. */
+  user_context?: string
   /** Hanya untuk platform sosial. */
   post?: PostInfo
 }

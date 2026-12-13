@@ -5,6 +5,8 @@ export interface Settings {
   webhookUrl: string
   token: string
   count: number
+  /** Konteks jawaban dari user (siapa saya, bidang, gaya, hal yang boleh/tidak disebut). */
+  context: string
 }
 
 const STORAGE_KEY = 'bp_settings'
@@ -13,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   webhookUrl: 'https://n8n.mediaproject.my.id/webhook/bp-generate-reply',
   token: '',
   count: 10,
+  context: '',
 }
 
 export async function loadSettings(): Promise<Settings> {
@@ -24,6 +27,7 @@ export async function loadSettings(): Promise<Settings> {
     token: typeof value.token === 'string' ? value.token : DEFAULT_SETTINGS.token,
     count:
       typeof value.count === 'number' && value.count > 0 ? value.count : DEFAULT_SETTINGS.count,
+    context: typeof value.context === 'string' ? value.context : DEFAULT_SETTINGS.context,
   }
 }
 
