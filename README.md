@@ -72,13 +72,15 @@ token, dan jumlah konteks memakai pengaturan yang sama.
 
 **LinkedIn**
 1. Buka feed/postingan. Klik tombol **Comment** pada postingan agar kolom komentar terbuka.
-2. Fokuskan kolom komentar → tombol **BalasPilot** muncul di bawahnya → klik untuk generate draft
-   komentar langsung dari halaman (tanpa side panel). Tombol ini menarik teks postingan itu,
-   memakai konteks jawaban + token dari Pengaturan, lalu menampilkan 2 variasi draft.
-3. Klik salah satu variasi → draft dimasukkan ke kolom komentar (tidak terkirim otomatis).
-   Periksa/edit, lalu kirim lewat tombol **Post** LinkedIn.
-4. Alternatif lewat side panel: tombol **BalasPilot** juga menandai postingan itu sebagai target
-   (**target dipilih**), lalu klik **Generate Komentar** di panel.
+2. Fokuskan kolom komentar → tombol **BalasPilot** muncul di bawahnya → klik. Tombol ini menarik
+   teks postingan itu, lalu side panel terbuka otomatis dan menampilkan 2 variasi draft.
+3. Pilih variasi dan edit dari side panel, lalu **ikon panah** (masukkan ke kolom komentar)
+   atau **ikon pesawat** (kirim). Tidak ada yang terkirim otomatis.
+4. Alternatif lewat side panel: fokuskan kolom komentar tetap menandai postingan itu sebagai
+   target (**target dipilih**), lalu klik **Generate Komentar** di panel.
+
+Draft otomatis mengikuti bahasa sumber: postingan/pesan berbahasa Inggris dijawab dalam bahasa
+Inggris, berbahasa Indonesia dijawab dalam bahasa Indonesia.
 
 Jika selector gagal, panel menampilkan error jelas; salin draft manual dari panel sebagai
 fallback. Untuk diagnosis, buka **Debug content script → Baca postingan** (menampilkan

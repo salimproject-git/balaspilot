@@ -17,7 +17,8 @@ lewat tombol kirim.
    latar belakang. Baca konteks hanya saat tombol Generate diklik. Tombol kecil "BalasPilot" di
    kolom komentar LinkedIn hanya disuntik saat user memfokuskan kolom komentar (bukan observer
    atau timer); saat tombol itu diklik user, ia boleh menarik teks postingan dan meminta draft
-   komentar, lalu memasukkan draft terpilih ke kolom komentar (tetap tidak boleh mengirim).
+   komentar yang ditampilkan di side panel. Pemilihan, edit, pemasukan, dan pengiriman tetap
+   dilakukan dari side panel (tetap tidak boleh mengirim tanpa aksi user).
 4. **Jangan simpan isi chat di mana pun.** Tidak ada database, tidak ada log isi pesan,
    tidak ada `chrome.storage` untuk chat. Stateless.
 5. **Jangan taruh API key/token di repo.** Template di `.env.example`, `.env` masuk

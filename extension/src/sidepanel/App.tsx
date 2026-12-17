@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getActivePlatform, sendToActiveTab } from '../shared/messaging'
 import { PLATFORM_LABEL } from '../shared/platform'
 import { loadSettings, saveSettings } from '../shared/settings'
 import {
+  PENDING_GENERATE_KEY,
   TONE_LABEL,
   TONES,
   type GenerateRequest,
   type GenerateResponse,
   type GetMessagesResult,
   type GetPostContextResult,
+  type PendingGenerateRequest,
   type Platform,
+  type PostInfo,
   type TargetSelectedMessage,
   type Tone,
 } from '../shared/types'
@@ -44,11 +47,57 @@ export default function App() {
   const [targetNotice, setTargetNotice] = useState<string | null>(null)
   const [context, setContext] = useState('')
 
+  // Ref ke fungsi generate terbaru agar listener storage (didaftarkan sekali)
+  // selalu memakai tone & konteks terkini.
+  const generateRef = useRef<
+    ((override?: { post: PostInfo; targetId?: string }) => Promise<void>) | null
+  >(null)
+  const handledPendingIds = useRef<Set<string>>(new Set())
+
   // Muat konteks jawaban tersimpan saat side panel dibuka.
   useEffect(() => {
     loadSettings()
       .then((s) => setContext(s.context))
       .catch(() => {})
+  }, [])
+
+  // Terima permintaan generate dari tombol inline LinkedIn di halaman.
+  // Permintaan disimpan sementara di chrome.storage.session oleh background.
+  useEffect(() => {
+    let alive = true
+
+    async function consume(pending: PendingGenerateRequest | undefined) {
+      if (!pending || !pending.post?.text?.trim()) return
+      if (handledPendingIds.current.has(pending.id)) return
+      handledPendingIds.current.add(pending.id)
+      await chrome.storage.session.remove(PENDING_GENERATE_KEY).catch(() => {})
+      if (!alive) return
+      setTargetNotice(null)
+      await generateRef.current?.({ post: pending.post, targetId: pending.targetId })
+    }
+
+    chrome.storage.session
+      .get(PENDING_GENERATE_KEY)
+      .then((res) => {
+        if (alive) {
+          void consume(res[PENDING_GENERATE_KEY] as PendingGenerateRequest | undefined)
+        }
+      })
+      .catch(() => {})
+
+    const onChanged = (
+      changes: Record<string, chrome.storage.StorageChange>,
+      area: string,
+    ) => {
+      if (area !== 'session') return
+      const change = changes[PENDING_GENERATE_KEY]
+      if (change?.newValue) void consume(change.newValue as PendingGenerateRequest)
+    }
+    chrome.storage.onChanged.addListener(onChanged)
+    return () => {
+      alive = false
+      chrome.storage.onChanged.removeListener(onChanged)
+    }
   }, [])
 
   // Pantau tab aktif supaya mode (WhatsApp / Threads / LinkedIn) berubah otomatis.
@@ -96,7 +145,7 @@ export default function App() {
     [suggestions, selectedId],
   )
 
-  async function generate() {
+  async function generate(override?: { post: PostInfo; targetId?: string }) {
     setPhase('loading')
     setError(null)
     setInsertNotice(null)
@@ -138,11 +187,18 @@ export default function App() {
           user_context: userContext,
         }
       } else {
-        const { post } = await sendToActiveTab<GetPostContextResult>({
-          type: 'BP_GET_POST_CONTEXT',
-          count: settings.count,
-          targetId: active === 'linkedin' ? (linkedinTarget ?? undefined) : undefined,
-        })
+        let post: PostInfo
+        if (active === 'linkedin' && override) {
+          if (override.targetId) setLinkedinTarget(override.targetId)
+          post = override.post
+        } else {
+          const ctx = await sendToActiveTab<GetPostContextResult>({
+            type: 'BP_GET_POST_CONTEXT',
+            count: settings.count,
+            targetId: active === 'linkedin' ? (linkedinTarget ?? undefined) : undefined,
+          })
+          post = ctx.post
+        }
         if (!post.text.trim()) {
           throw new Error('Teks postingan kosong, tidak ada yang bisa dijadikan bahan komentar.')
         }
@@ -168,6 +224,9 @@ export default function App() {
       setPhase('error')
     }
   }
+
+  // Simpan referensi generate terbaru (dipakai listener storage permintaan inline).
+  generateRef.current = generate
 
   function pick(id: string) {
     const s = suggestions.find((x) => x.id === id)
@@ -334,7 +393,7 @@ export default function App() {
         </select>
         <button
           type="button"
-          onClick={generate}
+          onClick={() => void generate()}
           disabled={busy}
           className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
         >

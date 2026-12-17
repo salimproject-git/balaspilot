@@ -94,14 +94,24 @@ export interface TargetSelectedMessage {
 }
 
 /**
- * Content script LinkedIn meminta draft komentar langsung (tanpa side panel).
- * Dihasilkan hanya saat user menekan tombol inline "BalasPilot" di komentar.
+ * Dikirim content script LinkedIn saat tombol inline "BalasPilot" di komentar diklik.
+ * Background menyimpan permintaan ini lalu membuka side panel; draft tampil di side panel.
  */
-export interface GenerateCommentRequest {
-  type: 'BP_GENERATE_COMMENT'
+export interface GenerateFromPageRequest {
+  type: 'BP_GENERATE_FROM_PAGE'
   post: PostInfo
-  tone: Tone
+  targetId?: string
 }
+
+/** Permintaan generate yang disimpan sementara di chrome.storage.session untuk side panel. */
+export interface PendingGenerateRequest {
+  id: string
+  post: PostInfo
+  targetId?: string
+  createdAt: number
+}
+
+export const PENDING_GENERATE_KEY = 'bp_pending_generate'
 
 export interface GetPostContextResult {
   post: PostInfo
