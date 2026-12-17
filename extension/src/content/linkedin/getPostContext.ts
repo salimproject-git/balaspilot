@@ -4,12 +4,29 @@ import { LINKEDIN_SELECTORS } from './selectors'
 import { extractActivityId, getSelectedTargetId } from './target'
 
 // Baca teks postingan LinkedIn yang sedang dibuka / dipilih.
-// Hanya dipanggil saat user menekan tombol Generate (tidak ada polling).
+// Hanya dipanggil saat user menekan Generate (side panel) atau tombol inline
+// "BalasPilot" di kolom komentar (tidak ada polling).
 
 const MAX_TEXT_LENGTH = 2000
+const MAX_CARD_CLIMB = 15
 
 export function getPostContext(request: GetPostContextRequest): GetPostContextResult {
   const { container, strategy } = findTargetPost(request.targetId)
+  return readPost(container, strategy)
+}
+
+/**
+ * Baca postingan yang memiliki kolom komentar tertentu.
+ * Dipakai tombol inline di kolom komentar agar yang dibaca pasti postingan itu.
+ */
+export function getPostContextForEditor(editor: HTMLElement): GetPostContextResult {
+  const card = findCardForEditor(editor)
+  if (card) return readPost(card, 'editor')
+  const { container, strategy } = findTargetPost()
+  return readPost(container, strategy)
+}
+
+function readPost(container: HTMLElement, strategy: string): GetPostContextResult {
   const text = extractPostText(container)
   if (!text) {
     throw new Error(
@@ -31,9 +48,7 @@ function findTargetPost(targetId?: string): { container: HTMLElement; strategy: 
   const wanted = targetId ?? getSelectedTargetId() ?? activityIdFromUrl()
   if (wanted) {
     const match = posts.find(
-      (post) =>
-        extractActivityId(post) === wanted ||
-        !!post.querySelector(`a[href*="${wanted}"]`),
+      (post) => extractActivityId(post) === wanted || !!post.querySelector(`a[href*="${wanted}"]`),
     )
     if (match) return { container: match, strategy: `target:${wanted}` }
   }
@@ -54,14 +69,45 @@ function findTargetPost(targetId?: string): { container: HTMLElement; strategy: 
 }
 
 function collectPosts(): HTMLElement[] {
-  const found = Array.from(
-    document.querySelectorAll<HTMLElement>(LINKEDIN_SELECTORS.postContainer),
-  )
-  return found.filter((post) => {
-    // Buang elemen bersarang agar satu postingan tidak terhitung berkali-kali.
-    const parentPost = post.parentElement?.closest(LINKEDIN_SELECTORS.postContainer)
-    return !parentPost
+  const cards: HTMLElement[] = []
+  const add = (el: Element | null) => {
+    if (!(el instanceof HTMLElement)) return
+    if (cards.includes(el)) return
+    if (!extractPostText(el)) return
+    cards.push(el)
+  }
+
+  // UI 2026: setiap kartu postingan adalah [role="listitem"] yang punya kontrol Comment.
+  document.querySelectorAll<HTMLElement>(LINKEDIN_SELECTORS.commentControl).forEach((control) => {
+    add(control.closest('[role="listitem"]'))
   })
+  if (cards.length > 0) return cards
+
+  // Fallback: selector kartu (UI 2026 mainFeed + legacy).
+  document
+    .querySelectorAll<HTMLElement>(LINKEDIN_SELECTORS.postContainer)
+    .forEach((post) => {
+      // Buang elemen bersarang agar satu postingan tidak terhitung berkali-kali.
+      if (post.parentElement?.closest(LINKEDIN_SELECTORS.postContainer)) return
+      add(post)
+    })
+  return cards
+}
+
+/** Cari kartu postingan yang membungkus sebuah editor komentar. */
+function findCardForEditor(editor: HTMLElement): HTMLElement | null {
+  let current: HTMLElement | null = editor
+  for (let depth = 0; depth < MAX_CARD_CLIMB && current; depth += 1) {
+    const isCard =
+      current.matches('[role="listitem"]') ||
+      current.matches(LINKEDIN_SELECTORS.postContainer) ||
+      !!current.querySelector(LINKEDIN_SELECTORS.commentControl)
+    if (isCard && current.querySelector(LINKEDIN_SELECTORS.commentControl)) {
+      if (extractPostText(current)) return current
+    }
+    current = current.parentElement
+  }
+  return null
 }
 
 function activityIdFromUrl(): string | null {
@@ -74,10 +120,7 @@ function extractPostText(container: HTMLElement): string {
     container.querySelectorAll<HTMLElement>(LINKEDIN_SELECTORS.postText),
   )
   for (const el of nodes) {
-    // Abaikan teks komentar dan tombol.
-    if (el.closest('.comments-comment-box, .comments-comment-item, .comments-comment-texteditor')) {
-      continue
-    }
+    if (isCommentText(el, container)) continue
     if (el.closest('button, [role="button"]')) continue
     const text = cleanText(el.innerText || el.textContent || '')
     if (text) return text
@@ -85,14 +128,45 @@ function extractPostText(container: HTMLElement): string {
   return ''
 }
 
+/** Buang kotak teks milik komentar / editor, bukan isi postingan. */
+function isCommentText(el: HTMLElement, card: HTMLElement): boolean {
+  if (el.closest('[role="textbox"], [contenteditable="true"], .ql-editor')) return true
+  if (el.closest(LINKEDIN_SELECTORS.commentBox)) return true
+  // UI 2026: komentar berupa [role="listitem"] bersarang di dalam kartu postingan.
+  const item = el.closest('[role="listitem"]')
+  if (item && item !== card && card.contains(item)) return true
+  return false
+}
+
 function extractAuthor(container: HTMLElement): string | undefined {
+  // UI 2026: label tombol menu postingan berisi nama penulis.
+  const menu = container.querySelector<HTMLElement>(LINKEDIN_SELECTORS.postMenu)
+  const label = menu?.getAttribute('aria-label') ?? ''
+  const fromMenu = label.replace(/^Open control menu for post by\s+/i, '').trim()
+  if (fromMenu && fromMenu !== label) return fromMenu.slice(0, 80)
+
   const el = container.querySelector<HTMLElement>(LINKEDIN_SELECTORS.postAuthor)
-  if (!el) return undefined
-  const line = (el.innerText || el.textContent || '')
+  if (el) {
+    const line = firstLine(el.innerText || el.textContent || '')
+    if (line) return line.slice(0, 80)
+  }
+
+  // Fallback terakhir: tautan profil pertama di kartu (biasanya penulis).
+  const profile = container.querySelector<HTMLAnchorElement>(
+    'a[href*="/in/"], a[href*="/company/"]',
+  )
+  if (profile) {
+    const line = firstLine(profile.innerText || profile.textContent || '')
+    if (line && line.length <= 80) return line
+  }
+  return undefined
+}
+
+function firstLine(value: string): string {
+  return value
     .split('\n')
     .map((part) => part.trim())
-    .find((part) => part.length > 0)
-  return line ? line.slice(0, 80) : undefined
+    .find((part) => part.length > 0) ?? ''
 }
 
 function cleanText(value: string): string {

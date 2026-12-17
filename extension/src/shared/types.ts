@@ -93,6 +93,16 @@ export interface TargetSelectedMessage {
   targetId: string
 }
 
+/**
+ * Content script LinkedIn meminta draft komentar langsung (tanpa side panel).
+ * Dihasilkan hanya saat user menekan tombol inline "BalasPilot" di komentar.
+ */
+export interface GenerateCommentRequest {
+  type: 'BP_GENERATE_COMMENT'
+  post: PostInfo
+  tone: Tone
+}
+
 export interface GetPostContextResult {
   post: PostInfo
   meta: {

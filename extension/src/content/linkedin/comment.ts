@@ -48,9 +48,7 @@ export async function sendText(text: string): Promise<void> {
 function findCommentEditor(): HTMLElement | null {
   const editors = Array.from(
     document.querySelectorAll<HTMLElement>(LINKEDIN_SELECTORS.commentEditor),
-  ).filter(
-    (el) => !!el.closest(LINKEDIN_SELECTORS.commentBox) && isVisible(el),
-  )
+  ).filter(isCommentEditor)
   if (editors.length === 0) return null
 
   const active = document.activeElement
@@ -63,19 +61,36 @@ function findCommentEditor(): HTMLElement | null {
   return editors[0]
 }
 
+/** UI 2026 memakai aria-label "Text editor for creating comment"; legacy lewat commentBox. */
+function isCommentEditor(el: HTMLElement): boolean {
+  if (!isVisible(el)) return false
+  const label = `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('data-placeholder') ?? ''}`
+  if (/comment|komentar/i.test(label)) return true
+  return !!el.closest(LINKEDIN_SELECTORS.commentBox)
+}
+
 function findSubmitButton(): HTMLButtonElement | null {
   const editor = findCommentEditor()
   if (!editor) return null
 
-  const box = editor.closest<HTMLElement>(LINKEDIN_SELECTORS.commentBox)
+  // Cari leluhur terdekat yang memuat tombol submit (UI 2026 tidak punya commentBox).
+  let scope: HTMLElement | null = editor.parentElement
+  let box: HTMLElement | null = null
+  for (let depth = 0; depth < 8 && scope; depth += 1) {
+    if (scope.querySelector(LINKEDIN_SELECTORS.submitButton)) {
+      box = scope
+      break
+    }
+    scope = scope.parentElement
+  }
+
   const buttons = Array.from(
-    (box ?? editor.parentElement ?? document).querySelectorAll<HTMLButtonElement>(
-      LINKEDIN_SELECTORS.submitButton,
-    ),
+    (box ?? document).querySelectorAll<HTMLButtonElement>(LINKEDIN_SELECTORS.submitButton),
   )
   return (
     buttons.find(
-      (btn) => !btn.disabled && btn.getAttribute('aria-disabled') !== 'true',
+      (btn) =>
+        isVisible(btn) && !btn.disabled && btn.getAttribute('aria-disabled') !== 'true',
     ) ?? null
   )
 }
